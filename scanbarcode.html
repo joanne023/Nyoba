@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Trash Bin - Barcode Scanner</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 50px;
+        }
+        #scanner-container {
+            margin: 20px auto;
+            width: 300px;
+            height: 200px;
+            border: 2px dashed #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <h1>Smart Trash Bin System</h1>
+    <p>Scan your barcode to earn points</p>
+    
+    <div id="scanner-container">
+        <button id="start-scanner">Start Scanner</button>
+        <video id="scanner" width="300" height="200" style="display:none;"></video>
+    </div>
+    
+    <form id="barcode-form" style="display:none;">
+        <input type="text" id="barcode-input" placeholder="Or enter barcode manually">
+        <button type="submit">Submit</button>
+    </form>
+    
+    <div id="result"></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/quagga/dist/quagga.min.js"></script>
+    <script>
+        document.getElementById('start-scanner').addEventListener('click', startScanner);
+        document.getElementById('barcode-form').addEventListener('submit', handleSubmit);
+        
+        function startScanner() {
+            document.getElementById('start-scanner').style.display = 'none';
+            document.getElementById('scanner').style.display = 'block';
+            document.getElementById('barcode-form').style.display = 'block';
+            
+            Quagga.init({
+                inputStream: {
+                    name: "Live",
+                    type: "LiveStream",
+                    target: document.querySelector('#scanner'),
+                    constraints: {
+                        width: 300,
+                        height: 200,
+                        facingMode: "environment"
+                    },
+                },
+                decoder: {
+                    readers: ["ean_reader", "ean_8_reader", "code_128_reader"]
+                },
+            }, function(err) {
+                if (err) {
+                    console.error(err);
+                    return;
+                }
+                Quagga.start();
+            });
+            
+            Quagga.onDetected(function(result) {
+                const code = result.codeResult.code;
+                sendBarcode(code);
+            });
+        }
+        
+        function handleSubmit(e) {
+            e.preventDefault();
+            const barcode = document.getElementById('barcode-input').value;
+            sendBarcode(barcode);
+        }
+        
+        function sendBarcode(barcode) {
+            fetch('/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `barcode=${encodeURIComponent(barcode)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultDiv = document.getElementById('result');
+                resultDiv.className = '';
+                
+                if (data.status === 'success') {
+                    resultDiv.classList.add('success');
+                    resultDiv.innerHTML = `Welcome, ${data.user}! You can now earn points by disposing trash.`;
+                } else {
+                    resultDiv.classList.add('error');
+                    resultDiv.innerHTML = data.message;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
